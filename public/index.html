@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud File Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0F172A;
+      --surface:   #1E293B;
+      --border:    #334155;
+      --accent:    #3B82F6;
+      --accent-h:  #2563EB;
+      --text:      #F8FAFC;
+      --muted:     #94A3B8;
+      --danger:    #EF4444;
+      --danger-h:  #DC2626;
+      --success:   #22C55E;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+    }
+
+    /* ── Header ── */
+    header {
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 36px;
+      text-align: center;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .logo-icon {
+      width: 40px; height: 40px;
+      background: var(--accent);
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 680px;
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+
+    /* ── Upload Zone ── */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(59,130,246,0.06);
+    }
+
+    .drop-zone .icon { font-size: 40px; margin-bottom: 12px; display: block; }
+
+    .drop-zone p {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .drop-zone small { color: var(--muted); font-size: 13px; }
+
+    #fileInput { display: none; }
+
+    /* ── Progress Bar ── */
+    .progress-wrap {
+      margin-top: 16px;
+      display: none;
+    }
+
+    .progress-wrap.active { display: block; }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .progress-track {
+      height: 6px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #60A5FA);
+      border-radius: 99px;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 20px;
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      opacity: 0;
+      z-index: 999;
+      white-space: nowrap;
+    }
+
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    #toast.success { border-color: var(--success); color: var(--success); }
+    #toast.error { border-color: var(--danger); color: var(--danger); }
+
+    /* ── Section title ── */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .section-head h2 {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+    }
+
+    .file-count {
+      font-size: 12px;
+      background: var(--border);
+      color: var(--muted);
+      border-radius: 99px;
+      padding: 2px 10px;
+    }
+
+    /* ── File list ── */
+    .file-list { list-style: none; }
+
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      transition: background 0.15s;
+      margin-bottom: 4px;
+    }
+
+    .file-item:hover { background: rgba(255,255,255,0.04); }
+
+    .file-emoji {
+      font-size: 26px;
+      width: 36px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .file-meta { flex: 1; min-width: 0; }
+
+    .file-name {
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+    }
+
+    .file-size {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .file-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border: none;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-dl { background: rgba(59,130,246,0.15); color: var(--accent); }
+    .btn-dl:hover { background: rgba(59,130,246,0.28); }
+
+    .btn-del { background: rgba(239,68,68,0.12); color: var(--danger); }
+    .btn-del:hover { background: rgba(239,68,68,0.25); }
+
+    /* ── Empty state ── */
+    .empty {
+      text-align: center;
+      padding: 40px 0;
+      color: var(--muted);
+    }
+
+    .empty span { font-size: 36px; display: block; margin-bottom: 10px; }
+    .empty p { font-size: 14px; }
+
+    /* ── Skeleton loading ── */
+    .skeleton {
+      background: linear-gradient(90deg, var(--border) 25%, #3F526A 50%, var(--border) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 6px;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .skel-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      margin-bottom: 4px;
+    }
+
+    .skel-icon { width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0; }
+    .skel-body { flex: 1; }
+    .skel-name { height: 13px; width: 55%; margin-bottom: 7px; }
+    .skel-size { height: 11px; width: 30%; }
+
+    /* ── Divider ── */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 4px 0 16px;
+    }
+
+    @media (max-width: 520px) {
+      .file-item { flex-wrap: wrap; }
+      .file-actions { width: 100%; }
+      .btn { flex: 1; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">☁️</div>
+      <h1>Cloud Files</h1>
+    </div>
+    <p class="subtitle">Upload files — stored permanently in the cloud. Share this page with anyone.</p>
+  </header>
+
+  <!-- Upload Card -->
+  <div class="card">
+    <div class="drop-zone" id="dropZone">
+      <span class="icon">📤</span>
+      <p>Drop files here to upload</p>
+      <small>or click to browse — any file type, up to 50 MB</small>
+    </div>
+    <input type="file" id="fileInput" multiple />
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-label">
+        <span id="progressFilename">Uploading…</span>
+        <span id="progressPercent">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Files Card -->
+  <div class="card">
+    <div class="section-head">
+      <h2>Stored Files</h2>
+      <span class="file-count" id="fileCount">— files</span>
+    </div>
+    <hr class="divider" />
+    <ul class="file-list" id="fileList">
+      <!-- Skeleton placeholders while loading -->
+      <li class="skel-row">
+        <div class="skeleton skel-icon"></div>
+        <div class="skel-body">
+          <div class="skeleton skel-name"></div>
+          <div class="skeleton skel-size"></div>
+        </div>
+      </li>
+      <li class="skel-row">
+        <div class="skeleton skel-icon"></div>
+        <div class="skel-body">
+          <div class="skeleton skel-name"></div>
+          <div class="skeleton skel-size"></div>
+        </div>
+      </li>
+    </ul>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const dropZone   = document.getElementById('dropZone');
+    const fileInput  = document.getElementById('fileInput');
+    const fileList   = document.getElementById('fileList');
+    const fileCount  = document.getElementById('fileCount');
+    const progressWrap    = document.getElementById('progressWrap');
+    const progressBar     = document.getElementById('progressBar');
+    const progressPercent = document.getElementById('progressPercent');
+    const progressFilename = document.getElementById('progressFilename');
+
+    // ── Upload triggers ──────────────────────────────────────────
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', e => {
+      [...e.target.files].forEach(uploadFile);
+      fileInput.value = '';
+    });
+
+    dropZone.addEventListener('dragover', e => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      [...e.dataTransfer.files].forEach(uploadFile);
+    });
+
+    // ── Upload a file via XHR (for progress) ────────────────────
+    function uploadFile(file) {
+      const fd = new FormData();
+      fd.append('file', file);
+
+      const xhr = new XMLHttpRequest();
+
+      xhr.upload.addEventListener('progress', e => {
+        if (!e.lengthComputable) return;
+        const pct = Math.round((e.loaded / e.total) * 100);
+        progressWrap.classList.add('active');
+        progressFilename.textContent = file.name;
+        progressBar.style.width = pct + '%';
+        progressPercent.textContent = pct + '%';
+      });
+
+      xhr.addEventListener('load', () => {
+        if (xhr.status === 200) {
+          showToast('✅ ' + file.name + ' uploaded', 'success');
+          loadFiles();
+        } else {
+          showToast('❌ Upload failed', 'error');
+        }
+        setTimeout(() => {
+          progressWrap.classList.remove('active');
+          progressBar.style.width = '0%';
+        }, 800);
+      });
+
+      xhr.addEventListener('error', () => {
+        showToast('❌ Network error', 'error');
+        progressWrap.classList.remove('active');
+      });
+
+      xhr.open('POST', '/api/upload');
+      xhr.send(fd);
+    }
+
+    // ── Load files ───────────────────────────────────────────────
+    async function loadFiles() {
+      try {
+        const res = await fetch('/api/files');
+        const files = await res.json();
+        renderFiles(files);
+      } catch {
+        showToast('❌ Could not load files', 'error');
+      }
+    }
+
+    function renderFiles(files) {
+      fileCount.textContent = files.length + ' file' + (files.length !== 1 ? 's' : '');
+
+      if (files.length === 0) {
+        fileList.innerHTML = `
+          <div class="empty">
+            <span>🗂️</span>
+            <p>No files yet — upload something above!</p>
+          </div>`;
+        return;
+      }
+
+      fileList.innerHTML = files.map(f => `
+        <li class="file-item">
+          <div class="file-emoji">${getIcon(f.name)}</div>
+          <div class="file-meta">
+            <div class="file-name" title="${f.name}">${f.name}</div>
+            <div class="file-size">${f.sizeFormatted}</div>
+          </div>
+          <div class="file-actions">
+            <button class="btn btn-dl" onclick="downloadFile('${esc(f.name)}')">⬇ Download</button>
+            <button class="btn btn-del" onclick="deleteFile('${esc(f.name)}', this)">🗑 Delete</button>
+          </div>
+        </li>
+      `).join('');
+    }
+
+    // ── Download ─────────────────────────────────────────────────
+    async function downloadFile(name) {
+      try {
+        const res = await fetch('/api/download/' + encodeURIComponent(name));
+        const { url } = await res.json();
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.target = '_blank';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      } catch {
+        showToast('❌ Download failed', 'error');
+      }
+    }
+
+    // ── Delete ───────────────────────────────────────────────────
+    async function deleteFile(name, btn) {
+      if (!confirm(`Delete "${name}"?`)) return;
+      btn.disabled = true;
+      btn.textContent = '…';
+
+      try {
+        const res = await fetch('/api/delete/' + encodeURIComponent(name), { method: 'DELETE' });
+        if (!res.ok) throw new Error();
+        showToast('🗑 ' + name + ' deleted', 'success');
+        loadFiles();
+      } catch {
+        showToast('❌ Delete failed', 'error');
+        btn.disabled = false;
+        btn.textContent = '🗑 Delete';
+      }
+    }
+
+    // ── Toast ────────────────────────────────────────────────────
+    let toastTimer;
+    function showToast(msg, type = 'success') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'show ' + type;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.className = ''; }, 3500);
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────
+    function getIcon(name) {
+      const ext = name.split('.').pop().toLowerCase();
+      const map = {
+        pdf: '📄', doc: '📝', docx: '📝', txt: '📄', md: '📄',
+        jpg: '🖼️', jpeg: '🖼️', png: '🖼️', gif: '🖼️', svg: '🖼️', webp: '🖼️',
+        mp4: '🎬', mov: '🎬', avi: '🎬', mkv: '🎬',
+        mp3: '🎵', wav: '🎵', flac: '🎵', aac: '🎵',
+        zip: '🗜️', rar: '🗜️', gz: '🗜️', '7z': '🗜️',
+        xls: '📊', xlsx: '📊', csv: '📊',
+        ppt: '📋', pptx: '📋',
+        js: '⚙️', ts: '⚙️', py: '⚙️', html: '🌐', css: '🎨',
+      };
+      return map[ext] || '📎';
+    }
+
+    function esc(s) { return s.replace(/'/g, "\\'"); }
+
+    // Init
+    loadFiles();
+  </script>
+</body>
+</html>
